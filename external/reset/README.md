@@ -27,7 +27,7 @@ removed from main.
 - **From the inside out, by the links**: a teardown does not take a
   child's own children with it (the cascade is not built), so each
   mrepo's links layer is read first and what it linked torn down before
-  it. An mrepo whose links cannot be read (no crud, as Splectral, or
+  it. An mrepo whose links cannot be read (no crud, as SPLectral, or
   not in service) is taken to have linked nothing: what it deployed is
   the how-to's to tear down, in its last step. A container a step made
   is the step's to remove.
