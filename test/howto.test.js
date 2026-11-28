@@ -88,7 +88,7 @@ function mrepo (script, scene) {
   const logged = []
   const exec = {
     id: 1,
-    runtime: { dir, uri: 'local/howtos', submit, answer: async o => answered.get(o) ?? null },
+    runtime: { dir, uri: 'local/howtos', submit, completedBy: async o => answered.get(o) ?? null },
     wait: job => job(),
     log: (level, event, data) => logged.push([level, event, data]),
     select: async p => (p === '/request/done/*' ? [...done.keys()].map(k => [k, { type: 'blob' }]) : []),

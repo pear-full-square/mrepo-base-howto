@@ -44,7 +44,7 @@ export async function scriptOf (exec, key) {
 // The runtime's way to send a command into its own inbox, from an
 // execution: what a waited-for job runs with.
 // log: none (the runtime's view handed on; the lines are requests, each its own log)
-export const senderOf = exec => ({ dir: exec.runtime.dir, uri: exec.runtime.uri, submit: exec.runtime.submit, answer: exec.runtime.answer, own: exec.runtime.own ?? null })
+export const senderOf = exec => ({ dir: exec.runtime.dir, uri: exec.runtime.uri, submit: exec.runtime.submit, completedBy: exec.runtime.completedBy, own: exec.runtime.own ?? null })
 
 // A continuation a completed form holds: { at, script }, or null.
 const continuationOf = c => (c && typeof c === 'object' && typeof c.at === 'string' && c.at && typeof c.script === 'string' && c.script.trim() ? c : null)
