@@ -31,7 +31,7 @@ haicc howtos howto/reset .
 
 - `# step: <title>` opens a step; its lines follow, one at least.
 - A line as typed after `haicc`: its position first (`.`, `host`,
-  `host/node-1`), then the command: `. crud/read "swarms/*"`.
+  `host/peer-1`), then the command: `. crud/read "swarms/*"`.
 - `# expect: <fragment>` under a line: the fragment is in its answer,
   its output as `haicc --output` prints it (one line of JSON), or
   `error: <message>` when it failed. A line that fails fails its step,

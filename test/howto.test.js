@@ -116,7 +116,7 @@ const answers = parts => {
   const c = parts.join(' ')
   if (c === 'crud/read .') return { output: [{ children: ['swarms'] }] }
   if (c === 'crud/read * --flags layer=links') return { output: [{ value: { at: 'host', how: 'deployed' } }] }
-  if (c === 'haicc host crud/read * --flags layer=links') return { output: [{ value: { at: 'node-1', how: 'deployed' } }, { value: { at: 'swarms/swarm-1/node-2', how: 'container' } }] }
+  if (c === 'haicc host crud/read * --flags layer=links') return { output: [{ value: { at: 'peer-1', how: 'deployed' } }, { value: { at: 'swarms/swarm-1/peer-2', how: 'container' } }] }
   if (c.endsWith('--flags layer=links')) return { error: 'no protocol: crud' }
   if (c === 'crud/read swarms') return { output: [{ children: [] }] }
   if (c === 'haicc host crud/read .') return { output: { at: 'host' } }
@@ -129,8 +129,8 @@ test('run: the scene thrown away, prepared, every step and its checks; each line
     const r = await m.ask('run', ['haiccing/base-package-demo/demo'], run)
     t.is(r.passed, true, 'passed')
     t.alike([r.steps, r.ran, r.needs], [2, 2, []], 'two steps, both run')
-    t.alike(r.cleared, { torn: ['host/node-1', 'host/swarms/swarm-1/peer-2', 'host'], removed: ['swarms'] }, 'thrown away first: what it deployed torn down from the inside out, then main emptied')
-    t.alike(m.sent.slice(0, 8), ['crud/read * --flags layer=links', 'haicc host crud/read * --flags layer=links', 'haicc host/node-1 crud/read * --flags layer=links', 'haicc host boot/teardown node-1', 'haicc host boot/teardown swarms/swarm-1/node-2', 'boot/teardown host', 'crud/read .', 'crud/delete swarms recurse'], 'by the links: a child\'s own first, a container\'s node not looked into, then main')
+    t.alike(r.cleared, { torn: ['host/peer-1', 'host/swarms/swarm-1/peer-2', 'host'], removed: ['swarms'] }, 'thrown away first: what it deployed torn down from the inside out, then main emptied')
+    t.alike(m.sent.slice(0, 8), ['crud/read * --flags layer=links', 'haicc host crud/read * --flags layer=links', 'haicc host/peer-1 crud/read * --flags layer=links', 'haicc host boot/teardown peer-1', 'haicc host boot/teardown swarms/swarm-1/peer-2', 'boot/teardown host', 'crud/read .', 'crud/delete swarms recurse'], 'by the links: a child\'s own first, a container\'s node not looked into, then main')
     t.alike(m.sent.slice(-3), ['crud/create swarms', 'crud/read swarms', 'haicc host crud/read .'], 'then the scene, then the steps, a hop where a line stands elsewhere')
     t.is(r.scene.title, 'made', 'the scene')
     t.alike(r.done.map(s => [s.title, s.ok]), [['read', true], ['the host', true]], 'each step')
@@ -227,7 +227,7 @@ test('reset: the scene thrown away; a key that is none refused', async (t) => {
   const m = mrepo(DEMO, answers)
   try {
     const r = await m.ask('reset', [], reset)
-    t.alike(r.cleared, { torn: ['host/node-1', 'host/swarms/swarm-1/peer-2', 'host'], removed: ['swarms'] })
+    t.alike(r.cleared, { torn: ['host/peer-1', 'host/swarms/swarm-1/peer-2', 'host'], removed: ['swarms'] })
     t.is(r.howto, null)
     t.ok(r.answer[0].startsWith('The scene thrown away'))
     await t.exception(reset(m.exec, { args: ['nope'] }), /not a how-to: nope/)

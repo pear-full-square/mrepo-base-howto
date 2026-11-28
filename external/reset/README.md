@@ -14,7 +14,7 @@ The scene thrown away: what the steps deployed torn down, what they made removed
 ## Returns
 
 `{ reset, howto, cleared: { torn, removed }, answer }`: the positions
-torn down (from the runner, `host/node-1` before `host`), the nodes
+torn down (from the runner, `host/peer-1` before `host`), the nodes
 removed from main.
 
 ## Errors
