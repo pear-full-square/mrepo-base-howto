@@ -54,9 +54,16 @@ haicc howtos howto/reset .
   with is sent on as the terminal does.
 - **Forward only**: the scene is the mrepo the runner is in; a line
   reaches what is below it, nothing above.
-- **The scene thrown away before a run** (and before a first step): what
-  the steps deployed torn down from the inside out, by each mrepo's
-  links, what they made in main removed; each an ordinary request.
+- **The scene, a child of its own** (the human, 2026-12-02: "Go
+  ahead"): deployed below the runner's mrepo, fresh for a run and for a
+  first step; a line's `.` is the scene. A reset tears down what it
+  linked from the inside out (each mrepo's links index: a teardown's
+  cascade is its package's `decommission`, fixed), then the scene, its
+  records with it: records are history, a scene is not emptied in
+  place. Each an ordinary request.
+- **An expect reads what the terminal prints** (the same): the message,
+  then each attachment's `Attached: ...` line and its value; a failure
+  `error: <message>`; one function for it, in `mrepo-base-request`.
 - **Simple first** (the human: "we can start with simple howto runners
   and build them up"): run, step, report, reset; `explore` and `plan`
   later (`help-mvp`).
