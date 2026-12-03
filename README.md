@@ -56,11 +56,12 @@ haicc howtos howto/reset .
   reaches what is below it, nothing above.
 - **The scene, a child of its own** (the human, 2026-12-02: "Go
   ahead"): deployed below the runner's mrepo, fresh for a run and for a
-  first step; a line's `.` is the scene. A reset tears down what it
-  linked from the inside out (each mrepo's links index: a teardown's
-  cascade is its package's `decommission`, fixed), then the scene, its
-  records with it: records are history, a scene is not emptied in
-  place. Each an ordinary request.
+  first step; a line's `.` is the scene, `<runner>-scene` (the human, 2026-12-03: "Go ahead", on the opening review). A reset
+  tears down every mrepo the scene reaches, deepest first (what
+  `haicc/mrepos` lists from it: a teardown's cascade is its package's
+  `decommission`, fixed), then the scene, its records with it: records
+  are history, a scene is not emptied in place. Each an ordinary
+  request, through the runner's own inbox; a line timed by the runner.
 - **An expect reads what the terminal prints** (the same): the message,
   then each attachment's `Attached: ...` line and its value; a failure
   `error: <message>`; one function for it, in `mrepo-base-request`.
