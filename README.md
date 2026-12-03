@@ -4,10 +4,10 @@ The mrepo howto protocol: a how-to's steps run where it is installed, each line 
 
 A how-to is a page and its script, `steps.haicc`, beside it, in its
 package's `howto/<name>/`. The runner reads the script from the
-package's bundle (the mrepo's own, the store's, or a sources folder's)
-and sends each line through
-that mrepo's own inbox, as if typed after `haicc` at it: `.` is the
-mrepo, the scene; what the line reaches is below it. Offered by
+package's bundle, where the install's sources offer it, and sends each
+line through its own mrepo's inbox, a hop into the scene, as if typed
+after `haicc` there: `.` is the scene, a child the runner deploys below
+itself; what the line reaches is below it. Offered by
 `haiccing/base-package-howto`.
 
 ## Links
@@ -33,8 +33,10 @@ haicc howtos howto/reset .
 - A line as typed after `haicc`: its position first (`.`, `host`,
   `host/peer-1`), then the command: `. crud/read "swarms/*"`.
 - `# expect: <fragment>` under a line: the fragment is in its answer,
-  its output as `haicc --output` prints it (one line of JSON), or
-  `error: <message>` when it failed. A line that fails fails its step,
+  what the `haicc` command prints (the message, each attachment's
+  `Attached: ...` line and its value), or `error: <message>` when it
+  failed; a continuation's answer after it (the terminal's own `haicc .
+  haicc/script ...` line not: it is no request's). A line that fails fails its step,
   unless an expect says the failure is its answer (`# expect: error:
   ...`).
 - `# scene: <title>`, once, before the first step: lines that prepare
@@ -52,16 +54,26 @@ haicc howtos howto/reset .
   as one from outside; its record in the request log is the run's
   record, and the report is read from it. A continuation a line answers
   with is sent on as the terminal does.
-- **Forward only**: the scene is the mrepo the runner is in; a line
-  reaches what is below it, nothing above.
+- **Forward only**: a line's `.` is the scene; a line reaches what is
+  below it, nothing above.
 - **The scene, a child of its own** (the human, 2026-12-02: "Go
   ahead"): deployed below the runner's mrepo, fresh for a run and for a
   first step; a line's `.` is the scene, `<runner>-scene` (the human, 2026-12-03: "Go ahead", on the opening review). A reset
-  tears down every mrepo the scene reaches, deepest first (what
-  `haicc/mrepos` lists from it: a teardown's cascade is its package's
-  `decommission`, fixed), then the scene, its records with it: records
-  are history, a scene is not emptied in place. Each an ordinary
-  request, through the runner's own inbox; a line timed by the runner.
+  tears down every mrepo below the scene, deepest first, then the
+  scene, its records with it (`haicc/mrepos` asked at the runner, which
+  reads the install's folders: a scene whose runtime died is torn down
+  all the same (the human, 2026-12-03: "Go ahead", on the re-review); a teardown's cascade is its package's
+  `decommission`, fixed): records are history, a scene is not emptied
+  in place. Whatever is linked below the scene goes, deployed by a line
+  or not. Each an ordinary request, through the runner's own inbox,
+  waited for up to 900 s (a nested run's line holds a whole run (the human, 2026-12-03: "Go ahead", on the re-review)); a
+  line timed by the runner.
+- **A run's result, structure** (the human, 2026-12-03: "Go ahead", on the re-review): `run`'s and `step`'s answers in
+  words, their result attached, `haiccing/base-package-howto/howto-run`,
+  each field what acts on it (`howto`, `kind`: `step` and `report`
+  finding a how-to's series; `step`, `of`, `ok`: `step` finding the
+  next or refusing after a failed one; `blocks`: `report`); `report
+  json` attaches the series' records, `md` its page as its message.
 - **An expect reads what the terminal prints** (the same): the message,
   then each attachment's `Attached: ...` line and its value; a failure
   `error: <message>`; one function for it, in `mrepo-base-request`.
