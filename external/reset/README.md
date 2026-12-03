@@ -13,21 +13,26 @@ The scene thrown away: what the steps deployed torn down, what they made removed
 
 ## Returns
 
-`{ reset, howto, cleared: { torn, removed }, answer }`: the positions
-torn down (from the runner, `host/peer-1` before `host`), the nodes
-removed from main.
+In words: `The scene thrown away: <position>, ... torn down; stepping
+starts again.` (from the runner, deepest first, the scene last); no
+scene, `No scene here: nothing to throw away; stepping starts again.`
 
 ## Errors
 
 - A key that is not one: `not a how-to: ...`.
-- A teardown or a removal that fails: the command, and its error.
+- A teardown that fails: the command, and its error.
 
 ## Design
 
-- **From the inside out, by the links**: a teardown does not take a
-  child's own children with it (the cascade is not built), so each
-  mrepo's links layer is read first and what it linked torn down before
-  it. An mrepo whose links cannot be read (no crud, as SPLectral, or
-  not in service) is taken to have linked nothing: what it deployed is
-  the how-to's to tear down, in its last step. A container a step made
-  is the step's to remove.
+- **Deepest first, from what the install holds**: a teardown's cascade
+  is its package's `decommission`, fixed, and a scene's children are
+  whatever its lines deployed; so `haicc/mrepos`, asked at the runner
+  (it reads the install's folders, a dead scene listed all the same),
+  says every mrepo below the scene, and each is torn down at its
+  parent's position, deepest first, where every mrepo on the way to it
+  runs (a hop through one that does not would wait for it); then the
+  scene, at the runner, allowed with its runtime not answering.
+- **Whatever is linked below the scene goes**, deployed by a line or
+  not.
+- **The scene's records go with it**: records are history (a delete is
+  a tombstone), so a scene is not emptied in place.

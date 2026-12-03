@@ -13,13 +13,12 @@ The last run of a how-to, from the request log: each line, its answer whole, its
 
 ## Returns
 
-- `json`: `{ howto, kind, at, passed, steps, ran, scene, done, answer }`,
-  `kind` `run` or `stepped` (its steps since its first), `at` the offset of the request that began it; each line `{ line, n, offset, answer, ok, checks, failed?, ms,
-  changed }`, its answer whole and its metrics and changes from its own
-  record (`request.metrics`, `request.changed`); `answer`, a line a
-  block, in natural language.
-- `md`: `{ howto, passed, markdown, answer }`, the same as a page, a
-  section a block; `answer` its lines.
+- `json`: in words, `<key>: passed, <ran> of <steps> steps, <run |
+  stepped>, request <offset>.`, then a line a block, its time; attached,
+  the series' results as they were kept (`howto-run`: one for a run,
+  one a step for a stepped series, its steps since its first).
+- `md`: the same as a page, its message: a section a block, each line in
+  a code block, its answer and its time, its checks a list.
 
 ## Errors
 
@@ -29,6 +28,8 @@ The last run of a how-to, from the request log: each line, its answer whole, its
 
 ## Design
 
-- **From its own request log**: the run's record names each line's
-  request; the report reads them, nothing written for it. The traces of
-  Track B come with it.
+- **From its own request log**: the runner's own records hold each
+  run's and step's result, every line's answer and time in it; nothing
+  written for the report. What a line changed, and the traces of Track
+  B, come with stage 2 (a request sent on is written back with its
+  answer only).

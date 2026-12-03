@@ -12,10 +12,13 @@ A how-to's script, `steps.haicc`, read into its scene and its steps; a line's an
   before the first step, a line with no command, an option of the haicc
   command first (`--raw`: a line is a request), an expect under no line,
   a scene after a step, a step with no line, an unknown need.
-- `partsOf(line)`: what it is sent as from `.`: the command at `.`, else
-  `haicc <position> ...`, a hop.
-- `answerOf(form)`: the text checked, its output as one line of JSON,
-  or `error: <message>`.
+- `partsOf(line, scene)`: what it is sent as from the runner's mrepo, a
+  hop into the scene: `.` → `haicc <scene> ...`, any other position →
+  `haicc <scene>/<position> ...`.
+- `answerOf(request)`: the text checked, what the `haicc` command prints
+  of it (`mrepo-base-request`'s `printed`: its message, each
+  attachment's line and its value), or `error: <message>` when it
+  failed.
 - `checksOf(line, answer, failed)`: `{ ok, checks, failed? }`, each
   fragment in the answer; a failed request passes only with an expect
   starting `error:`.

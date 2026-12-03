@@ -19,9 +19,9 @@ itself; what the line reaches is below it. Offered by
 ## Commands
 
 ```
-haicc howtos howto/run . haiccing/base-package-crud/query
-haicc howtos howto/step . haiccing/base-package-crud/query
-haicc howtos howto/report . haiccing/base-package-crud/query md
+haicc howtos howto/run . haiccing/base-package-runtime/own-install
+haicc howtos howto/step . haiccing/base-package-runtime/own-install
+haicc howtos howto/report . haiccing/base-package-runtime/own-install md
 haicc howtos howto/reset .
 ```
 
@@ -83,4 +83,4 @@ haicc howtos howto/reset .
 
 ## Tests
 
-- `brittle-bare test/*.test.js` (Bare installed): the script read, its errors; a line's parts, answer and checks; a run, a step, a report and a reset on an execution written for them; each test by its name in [test/](test/).
+- `brittle-bare test/*.test.js` (Bare installed): the script read, its errors; a line's hop, answer and checks; a run, a step, a report and a reset on an execution written for them, the install a model of what is deployed where; each test by its name in [test/](test/).

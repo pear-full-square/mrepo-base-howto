@@ -1,22 +1,19 @@
 // reset: howto/reset . [<org>/<package>/<name>], the scene thrown away:
-// what the steps deployed torn down, what they made in main removed; the
+// every mrepo below it torn down, deepest first, then the scene; the
 // stepping starts again (README.md beside it).
 import { keyOf } from '../../internal/script/index.js'
-import { senderOf, clear } from '../../internal/scene/index.js'
+import { senderOf, sceneOf, clear } from '../../internal/scene/index.js'
+import { resumedOf } from '../run/index.js'
 
 export async function reset (exec, { args = [] }) {
-  if (exec.resumed) {
-    if (exec.resumed.error) throw new Error(exec.resumed.error)
-    const r = exec.resumed.output
-    exec.log('info', 'reset', { torn: r?.cleared?.torn?.length ?? 0, removed: r?.cleared?.removed?.length ?? 0 })
-    return r
-  }
+  if (exec.resumed) return resumedOf(exec, 'reset')
   // (a how-to named: its key checked, recorded with the reset)
   const howto = args[0] ? keyOf(args[0]).key : null
-  exec.log('verbose', 'clearing', { howto })
   const sender = senderOf(exec)
+  const scene = sceneOf(exec)
+  exec.log('verbose', 'clearing', `The scene, ${scene}, thrown away${howto ? ` (${howto})` : ''}.`)
   return exec.wait(async () => {
-    const cleared = await clear(sender)
-    return { reset: true, howto, cleared, answer: [`The scene thrown away: ${cleared.torn.length ? `${cleared.torn.join(', ')} torn down, ` : ''}${cleared.removed.length ? `${cleared.removed.join(', ')} removed from main` : 'nothing else in main'}; stepping starts again.`] }
+    const { torn } = await clear(sender, scene)
+    return torn.length ? `The scene thrown away: ${torn.join(', ')} torn down; stepping starts again.` : 'No scene here: nothing to throw away; stepping starts again.'
   })
 }
