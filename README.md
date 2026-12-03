@@ -51,8 +51,8 @@ haicc howtos howto/reset .
   functionality becomes internal"; a how-to runs where it is installed.
 - **Every step an ordinary request** (ours, agreed): a line is sent as a
   terminal sends it, through the mrepo's own inbox, checked at the door
-  as one from outside; its record in the request log is the run's
-  record, and the report is read from it. A continuation a line answers
+  as one from outside; each line's record is in the request log, its
+  offset in the run's result; the report reads the run's result. A continuation a line answers
   with is sent on as the terminal does.
 - **Forward only**: a line's `.` is the scene; a line reaches what is
   below it, nothing above.

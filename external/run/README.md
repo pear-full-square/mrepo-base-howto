@@ -19,7 +19,8 @@ n | the scene>: <title>.`, then the line that did not pass, what was
 expected of it and what it answered. Attached, its result,
 `haiccing/base-package-howto/howto-run`: `{ howto, kind: 'run', step: 0,
 of, ok, blocks }`, each block `{ title, scene, ok, lines }`, each line
-`{ n, line, offsets, answer, ms, ok, checks, failed? }`, its answer
+`{ n, line, offsets, answer, ms, ok, checks, failed }` (`failed` null
+unless it failed unexpectedly), its answer
 whole, its time the runner's.
 
 ## Errors

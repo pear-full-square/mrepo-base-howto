@@ -10,7 +10,7 @@ import { keyOf, partsOf, answerOf, checksOf, FILE } from '../script/index.js'
 
 // The protocol's name: its own records in the request log are found by it.
 export const PROTOCOL = 'howto'
-// The package a scene is deployed from: the runner's own, a how-to's boot.
+// The package a scene is deployed from: the runner's own, each scene's.
 export const PACKAGE = 'haiccing/base-package-howto'
 // A run's or a step's result, attached to its answer: the package's type.
 export const RUN = 'haiccing/base-package-howto/howto-run'

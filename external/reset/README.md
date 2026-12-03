@@ -1,6 +1,6 @@
 # reset
 
-The scene thrown away: what the steps deployed torn down, what they made removed; stepping starts again.
+The scene thrown away: every mrepo below it torn down, deepest first, then the scene; stepping starts again.
 
 ## Signature
 

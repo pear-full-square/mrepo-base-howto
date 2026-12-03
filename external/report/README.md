@@ -1,6 +1,6 @@
 # report
 
-The last run of a how-to, from the request log: each line, its answer whole, its checks, what it changed, its time.
+The last run of a how-to, from the request log: each line, its answer whole, its checks, its time.
 
 ## Signature
 
