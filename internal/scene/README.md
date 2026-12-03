@@ -1,6 +1,6 @@
 # scene
 
-Where a how-to runs, a child of its own below the runner's mrepo: its script read, a line run as a request, the scene deployed and thrown away, the runner's records read back.
+Where a how-to runs, a child below the runner: its script, its lines as requests, the scene, the runner's records.
 
 ## Functions
 
@@ -20,7 +20,7 @@ Where a how-to runs, a child of its own below the runner's mrepo: its script rea
   `send`, waited for up to `WAIT`, 900 s: a nested run's line holds a
   whole run), its answer; a continuation it answers with sent on as
   `haicc/script`, as the terminal does, its answer after the line's;
-  timed here. `{ n, line, offsets, answer, ms, ok, checks, failed? }`.
+  timed here. `{ n, line, offsets, answer, ms, ok, checks, failed }`, `failed` null unless it failed unexpected.
 - `runBlock(sender, scene, block)`: its lines in order, the first that
   fails ending it.
 - `prepare(sender, scene)`: the scene deployed, from this package

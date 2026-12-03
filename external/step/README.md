@@ -1,6 +1,6 @@
 # step
 
-A how-to a step at a time: the next step run, each line and its answer; the first throws the scene away and deploys it fresh.
+A how-to a step at a time: the next step, each line and its answer; the first deploys the scene fresh.
 
 ## Signature
 

@@ -42,6 +42,7 @@ export async function scriptOf (exec, key) {
 // The scene's position below the runner's mrepo: the runner's name, then
 // -scene (a child's unique URI is its parent's namespace and its name:
 // the runner's name keeps it unique, a runner inside a scene too).
+// log: none (a name)
 export const sceneOf = exec => `${String(exec.runtime.uri ?? 'howtos').split('/').pop()}-scene`
 
 // The runtime's way into its own inbox, from an execution, what a job the
@@ -60,8 +61,10 @@ const continuationOf = c => (c && typeof c === 'object' && typeof c.at === 'stri
 // continuation it answers with sent on as haicc/script, as the haicc
 // command does, its answer after the line's. Timed here: a request sent
 // on keeps its answer only. -> { n, line, offsets, answer, ms, ok,
-// checks, failed? }: offsets every request's it made, the line's first.
+// checks, failed }: offsets every request's it made, the line's first;
+// failed its error where it failed unexpected, else null.
 export async function runLine (sender, scene, line) {
+  // time: a line's own, the runner's: a request sent on keeps its answer only
   const began = Date.now()
   const { offset, request } = await sent(sender, partsOf(line, scene))
   const offsets = [offset]
@@ -74,7 +77,8 @@ export async function runLine (sender, scene, line) {
     answer += `\n${answerOf(more.request)}`
     failed = more.request?.returned?.status === 'failed'
   }
-  return { n: line.n, line: line.line, offsets, answer, ms: Date.now() - began, ...checksOf(line, answer, failed) }
+  // time: its end, the line's time (above)
+  return { n: line.n, line: line.line, offsets, answer, ms: Date.now() - began, failed: null, ...checksOf(line, answer, failed) }
 }
 
 // A block's lines in order, the first that fails ending it. -> [line's result]

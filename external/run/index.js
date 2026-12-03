@@ -53,6 +53,7 @@ export function resumedOf (exec, event) {
   return { message: exec.resumed.message, attachments: exec.resumed.attachments }
 }
 
+// log: script (scriptAt), ran (resumedOf); its lines are requests, each its own log
 export async function run (exec, { args = [] }) {
   if (exec.resumed) return resumedOf(exec, 'ran')
   const { key, script } = await scriptAt(exec, args[0])
