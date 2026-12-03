@@ -34,7 +34,8 @@ Where a how-to runs, a child below the runner: its script, its lines as requests
   (`request/done`, through `exec.xpath`), oldest first, `{ offset,
   action, howto, failed, run }`, `run` a run's or a step's result (its
   `howto-run` attachment, opened by the runtime's types); a job's own
-  request (its `parent` set) left out.
+  request (its `parent` this mrepo) left out, one sent on by a hop (its
+  `parent` the mrepo that sent it) kept.
 
 ## Design
 

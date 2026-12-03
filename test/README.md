@@ -16,3 +16,4 @@ The tests of mrepo-base-howto, a section per file, each test by its name.
 - report: the last run, from the request log, each line's answer and its time; as Markdown; stepped; its records attached
 - the series a report reads: the last run, or the steps since the last first step
 - reset: the scene thrown away, deepest first; a scene whose runtime died torn down all the same, what is below a dead mrepo left; no scene, said
+- the runner's records: its own requests, one sent on by a hop among them; a job's own request, its parent this mrepo, left out

@@ -139,8 +139,10 @@ export async function clear (sender, scene) {
 // The runner's own records in the request log (request/done, read
 // through exec.xpath), oldest first: [{ offset, action, howto, failed,
 // run }], run a run's or a step's result (its howto-run attachment),
-// else null. A job's own request (its parent set: what the runner's
-// request waited for) is not one: its parent's record says it.
+// else null. A job's own request (its parent this mrepo: what the
+// runner's request waited for) is not one: its parent's record says it. A
+// request sent on to the runner by a hop (haicc howtos ...) has a parent
+// too, the mrepo that sent it: it is one.
 // log: none (reads; the action says what it found)
 export async function recordsOf (exec) {
   const out = []
@@ -150,7 +152,7 @@ export async function recordsOf (exec) {
     try { rec = await ref.content() } catch { continue }
     const request = rec?.value
     const form = request?.form
-    if (form?.protocol !== PROTOCOL || request.parent) continue
+    if (form?.protocol !== PROTOCOL || request.parent?.mrepo === exec.runtime.uri) continue
     const r = request.returned
     const a = r?.status === 'done' ? (r.attachments ?? []).find(x => x.type === RUN) : null
     out.push({ offset: Number(rec.offset), action: form.action, howto: form.args?.[0] ?? null, failed: r?.status !== 'done', run: a ? opened(exec.runtime.types, [a])[0].value : null })

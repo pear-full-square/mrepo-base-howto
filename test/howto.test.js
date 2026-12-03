@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
 import { words } from 'mrepo-base-request'
-import { parse, keyOf, partsOf, answerOf, checksOf, run, step, report, reset, nextOf, seriesOf, RUN, WAIT } from '../index.js'
+import { parse, keyOf, partsOf, answerOf, checksOf, run, step, report, reset, nextOf, seriesOf, recordsOf, RUN, WAIT } from '../index.js'
 
 const SCRIPT = `# needs: docker
 # scene: something deployed
@@ -254,4 +254,13 @@ test('reset: the scene thrown away, deepest first; a scene whose runtime died to
     t.alike(m.sent, ['haicc/mrepos', 'boot/teardown howtos-scene'], 'its runtime dead: what is below it not reachable, left; the scene torn down at the runner')
     await t.exception(reset(m.exec, { args: ['nope'] }), /not a how-to: nope/)
   } finally { m.close() }
+})
+
+test('the runner\'s records: its own requests, one sent on by a hop among them; a job\'s own request, its parent this mrepo, left out', async (t) => {
+  const result = { howto: 'a/b/c', kind: 'step', step: 1, of: 2, ok: true, blocks: [] }
+  const rec = (offset, parent, more = {}) => ({ offset, value: { form: { protocol: 'howto', action: 'step', args: ['a/b/c'] }, parent, returned: { status: 'done', message: 'm', attachments: [{ name: 'a/b/c', type: RUN, value: result }] }, ...more } })
+  const done = [rec(3, null), rec(2, { mrepo: 'local/howtos', number: 7 }), rec(1, { mrepo: 'local/boot', number: 4 }), { offset: 4, value: { form: { protocol: 'crud', action: 'read', args: [] }, parent: null, returned: { status: 'done', message: 'x', attachments: [] } } }]
+  const exec = { runtime: { uri: 'local/howtos', types: null }, xpath: async () => ({ all: async () => done.map(r => ({ content: async () => r })) }) }
+  const records = await recordsOf(exec)
+  t.alike(records.map(r => [r.offset, r.action, r.run?.step]), [[1, 'step', 1], [3, 'step', 1]], 'its own, oldest first: one sent on by a hop (its parent the boot) kept, the job\'s own (its parent this mrepo) and another protocol\'s left out')
 })
