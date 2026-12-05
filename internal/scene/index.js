@@ -1,30 +1,28 @@
-// scene: where a how-to runs, the mrepo the runner is in (`.`): its
-// script read from its package's bundle, a line run as a request
-// through its own inbox, the scene thrown away, and the runner's own
-// record read back from its request log (README.md beside it).
-import { readFileSync, existsSync } from 'bare-fs'
-import { join } from 'bare-path'
+// scene: where a how-to runs, a child the runner deploys below its own
+// mrepo, <runner>-scene: its script read from its package's bundle in the
+// install's sources, a line run as a request through the runner's own
+// inbox, a hop into the scene; the scene thrown away; the runner's own
+// records read back from its request log (README.md beside it).
+import { readFileSync } from 'bare-fs'
 import Bundle from 'bare-bundle'
-import { send, layer, nameOf, DONE } from 'mrepo-base-request'
+import { send, lineOf, manifestOf, sourcesOf, available, opened } from 'mrepo-base-request'
 import { keyOf, partsOf, answerOf, checksOf, FILE } from '../script/index.js'
 
 // The protocol's name: its own records in the request log are found by it.
 export const PROTOCOL = 'howto'
+// The package a scene is deployed from: the runner's own, each scene's.
+export const PACKAGE = 'haiccing/base-package-howto'
+// A run's or a step's result, attached to its answer: the package's type.
+export const RUN = 'haiccing/base-package-howto/howto-run'
+// How long a line is waited for, in seconds: a nested run's line holds a
+// whole run (send's own default, 300, too short for it).
+export const WAIT = 900
 
-// Where a package's bundle is, as this mrepo's packages manifest says:
-// among its own packages, else in the install's store, else in a folder
-// of its sources (read there, nothing installed); null where none has it.
+// A package's bundle where the install's sources offer it (the folders
+// this mrepo's packages manifest records): its file, or null.
 // log: none (reads; the action says what it found)
 export async function bundleOf (exec, pkg) {
-  const own = join(exec.runtime.dir, 'packages', `${pkg}.bundle`)
-  if (existsSync(own)) return own
-  const bytes = await exec.find('/packages/manifest.json')
-  let manifest = {}
-  // catch: no manifest that reads: only its own packages looked at
-  try { manifest = bytes === null ? {} : JSON.parse(bytes.toString()) } catch {}
-  const folders = (manifest.sources ?? []).filter(x => typeof x === 'string' && x.startsWith('folder:')).map(x => x.slice('folder:'.length))
-  for (const at of [manifest.store, ...folders].filter(Boolean)) if (existsSync(join(at, `${pkg}.bundle`))) return join(at, `${pkg}.bundle`)
-  return null
+  return available(sourcesOf(await manifestOf(exec))).find(p => p.pkg === pkg)?.file ?? null
 }
 
 // A how-to's script, from its package's bundle (bundleOf). -> its text
@@ -32,7 +30,7 @@ export async function bundleOf (exec, pkg) {
 export async function scriptOf (exec, key) {
   const k = keyOf(key)
   const file = await bundleOf(exec, k.pkg)
-  if (!file) throw new Error(`no package: ${k.pkg} (not among this mrepo's packages, in the store or in a folder of its sources)`)
+  if (!file) throw new Error(`no package: ${k.pkg} (not in the install's sources)`)
   const b = Bundle.from(readFileSync(file))
   if (!(k.file in b.files)) {
     const has = Object.keys(b.files).filter(f => f.startsWith('/howto/') && f.endsWith(`/${FILE}`)).map(f => f.split('/')[2]).sort()
@@ -41,119 +39,123 @@ export async function scriptOf (exec, key) {
   return b.read(k.file).toString()
 }
 
-// The runtime's way to send a command into its own inbox, from an
-// execution: what a waited-for job runs with.
-// log: none (the runtime's view handed on; the lines are requests, each its own log)
-export const senderOf = exec => ({ dir: exec.runtime.dir, uri: exec.runtime.uri, submit: exec.runtime.submit, answer: exec.runtime.answer, own: exec.runtime.own ?? null })
+// The scene's position below the runner's mrepo: the runner's name, then
+// -scene (a child's unique URI is its parent's namespace and its name:
+// the runner's name keeps it unique, a runner inside a scene too).
+// log: none (a name)
+export const sceneOf = exec => `${String(exec.runtime.uri ?? 'howtos').split('/').pop()}-scene`
 
-// A continuation a completed form holds: { at, script }, or null.
+// The runtime's way into its own inbox, from an execution, what a job the
+// request waits for sends with: a line an ordinary request, from outside,
+// its offset its identity (not the runtime's own internal requests).
+// log: none (the runtime's view handed on; the lines are requests, each its own log)
+export const senderOf = exec => ({ dir: exec.runtime.dir, uri: exec.runtime.uri, submit: exec.runtime.submit, completedBy: exec.runtime.completedBy })
+
+// One command sent through the runner's inbox, waited for. -> { offset, request }
+const sent = (sender, parts) => send(sender, parts, { timeout: WAIT })
+
+// A continuation a request returned with: { at, script }, or null.
 const continuationOf = c => (c && typeof c === 'object' && typeof c.at === 'string' && c.at && typeof c.script === 'string' && c.script.trim() ? c : null)
 
 // One line run, as the terminal runs it: sent, its answer read; a
 // continuation it answers with sent on as haicc/script, as the haicc
-// command does, its answer after the line's. -> { n, line, offset,
-// offsets, answer, ok, checks, failed? }: offset its request's, its
-// identity here; offsets every request's it made.
-export async function runLine (sender, line) {
-  const form = await send(sender, partsOf(line))
-  const offsets = [form.offset]
-  let answer = answerOf(form)
-  let failed = 'error' in form
-  const c = failed ? null : continuationOf(form.continuation)
+// command does, its answer after the line's. Timed here: a request sent
+// on keeps its answer only. -> { n, line, offsets, answer, ms, ok,
+// checks, failed }: offsets every request's it made, the line's first;
+// failed its error where it failed unexpected, else null.
+export async function runLine (sender, scene, line) {
+  // time: a line's own, the runner's: a request sent on keeps its answer only
+  const began = Date.now()
+  const { offset, request } = await sent(sender, partsOf(line, scene))
+  const offsets = [offset]
+  let answer = answerOf(request)
+  let failed = request?.returned?.status === 'failed'
+  const c = failed ? null : continuationOf(request?.processing?.continuation)
   if (c) {
-    const more = await send(sender, ['haicc/script', c.at, c.script])
+    const more = await sent(sender, ['haicc/script', c.at, c.script])
     offsets.push(more.offset)
-    answer += `\n${answerOf(more)}`
-    failed = 'error' in more
+    answer += `\n${answerOf(more.request)}`
+    failed = more.request?.returned?.status === 'failed'
   }
-  return { n: line.n, line: line.line, offset: form.offset, offsets, answer, ...checksOf(line, answer, failed) }
+  // time: its end, the line's time (above)
+  return { n: line.n, line: line.line, offsets, answer, ms: Date.now() - began, failed: null, ...checksOf(line, answer, failed) }
 }
 
-// A block's lines run in order, the first that fails ending it. -> [line's result]
-export async function runBlock (sender, block) {
+// A block's lines in order, the first that fails ending it. -> [line's result]
+export async function runBlock (sender, scene, block) {
   const out = []
   for (const line of block.lines) {
-    const r = await runLine(sender, line)
+    const r = await runLine(sender, scene, line)
     out.push(r)
     if (!r.ok) break
   }
   return out
 }
 
-// A command of the runner's own, its answer: its output; an error thrown.
-const own = async (sender, parts) => {
-  const form = await send(sender, parts)
-  if ('error' in form) throw new Error(`${parts.join(' ')}: ${form.error}`)
-  return form.output
+// A command of the runner's own, at its mrepo: what it returned; failed,
+// an error saying the command and why.
+async function own (sender, parts) {
+  const { request } = await sent(sender, parts)
+  if (request?.returned?.status !== 'done') throw new Error(`${lineOf(parts)}: ${request?.returned?.message ?? 'no answer'}`)
+  return request.returned
 }
 
-// A command at a position from the runner: there itself, or a hop.
-const at = (path, parts) => (path ? ['haicc', path, ...parts] : parts)
+// The scene deployed, fresh: a child of the runner's own package below it.
+export const prepare = (sender, scene) => own(sender, ['boot/deploy', scene, PACKAGE])
 
-// What an mrepo linked, by its links layer: [{ at, how }]; none where it
-// cannot be read (an mrepo without crud, or not in service: it deployed
-// nothing it can tear down).
-async function linksOf (sender, path) {
-  const form = await send(sender, at(path, ['crud/read', '*', '--flags', 'layer=links']))
-  if ('error' in form || !Array.isArray(form.output)) return []
-  return form.output.map(r => r?.value).filter(v => v && typeof v.at === 'string' && v.at)
-}
+// A line of haicc/mrepos: <uri> at <position>, from <package>, running.
+// (an mrepo not reached from the runner says so, no position: not one)
+const LISTED = /^(\S+) at (\S+), from (.+), (running|not running)\.$/
 
-// The mrepos below a position torn down from the inside out: what each
-// linked first, then itself, at the position that links to it (a
-// teardown does not take a child's own children with it). A container's
-// node is the container's platform's to tear down. -> [position...]
-async function down (sender, path) {
+// The scene thrown away: haicc/mrepos asked at the runner (it reads the
+// install's folders, a scene whose runtime died listed all the same),
+// every mrepo below the scene torn down at its parent's position,
+// deepest first, where every mrepo on the way to it runs (a hop through
+// one that does not would wait for it); then the scene, at the runner
+// (a teardown allowed with its runtime not answering). No scene: nothing.
+// Whatever is linked below the scene goes, deployed by a line or not.
+// -> { torn: [position...] }
+export async function clear (sender, scene) {
+  const listed = (await own(sender, ['haicc/mrepos'])).message.split('\n').map(l => LISTED.exec(l)).filter(Boolean).map(([, uri, position, , state]) => ({ uri, position, running: state === 'running' }))
+  const at = new Map(listed.map(m => [m.position, m]))
+  if (!at.has(scene)) return { torn: [] }
+  const below = listed.filter(m => m.position.startsWith(`${scene}/`)).sort((a, b) => b.position.split('/').length - a.position.split('/').length)
+  // its parent: the nearest mrepo above it, the scene at the furthest
+  const parentOf = p => [scene, ...below.map(m => m.position)].filter(q => p.startsWith(`${q}/`)).sort((a, b) => b.length - a.length)[0]
+  // reached: the scene and every mrepo between it and the parent running
+  const reached = p => [scene, ...below.map(m => m.position)].filter(q => q === p || p.startsWith(`${q}/`)).every(q => at.get(q).running)
   const torn = []
-  for (const l of await linksOf(sender, path)) {
-    const child = path ? `${path}/${l.at}` : l.at
-    if (l.how !== 'container') torn.push(...await down(sender, child))
-    await own(sender, at(path, ['boot/teardown', l.at]))
-    torn.push(child)
+  for (const m of below) {
+    const parent = parentOf(m.position)
+    if (!reached(parent)) continue
+    await own(sender, ['haicc', parent, 'boot/teardown', m.position.slice(parent.length + 1)])
+    torn.push(m.position)
   }
-  return torn
+  await own(sender, ['boot/teardown', scene])
+  torn.push(scene)
+  return { torn }
 }
 
-// The scene thrown away: every mrepo its steps deployed torn down, from
-// the inside out, then everything in its main removed; each an ordinary
-// request. -> { torn: [position...], removed: [node...] }
-export async function clear (sender) {
-  const torn = await down(sender, '')
-  const removed = []
-  for (const n of (await own(sender, ['crud/read', '.']))?.[0]?.children ?? []) { await own(sender, ['crud/delete', n, 'recurse']); removed.push(n) }
-  return { torn, removed }
-}
-
-// The request log as the runner reads it: request/done, a streaming
-// layer, through the request module's own reading of it (its records by
-// their offsets), on what the execution may read.
-// log: none (a view; its readers say what they found)
-const doneOf = exec => layer({ repo: { read: p => exec.read(p), find: p => exec.find(p), select: p => exec.select(p) } }, DONE)
-
-// The runner's own records in the request log, oldest first: [{ offset,
-// action, howto, output, error }]; a record's offset its identity, the
-// order they arrived in.
+// The runner's own records in the request log (request/done, read
+// through exec.xpath), oldest first: [{ offset, action, howto, failed,
+// run }], run a run's or a step's result (its howto-run attachment),
+// else null. A job's own request (its parent this mrepo: what the
+// runner's request waited for) is not one: its parent's record says it. A
+// request sent on to the runner by a hop (haicc howtos ...) has a parent
+// too, the mrepo that sent it: it is one.
 // log: none (reads; the action says what it found)
 export async function recordsOf (exec) {
-  const done = doneOf(exec)
   const out = []
-  for (const name of await done.list()) {
-    let core
+  for (const ref of await (await exec.xpath('request/done/*')).all()) {
+    let rec
     // catch: a record that does not read is not the runner's
-    try { core = (await done.read(name)).value } catch { continue }
-    const form = core?.value
-    if (form?.protocol !== PROTOCOL) continue
-    out.push({ offset: Number(name), action: form.action, howto: form.args?.[0] ?? null, output: form.output ?? null, error: form.error ?? null })
+    try { rec = await ref.content() } catch { continue }
+    const request = rec?.value
+    const form = request?.form
+    if (form?.protocol !== PROTOCOL || request.parent?.mrepo === exec.runtime.uri) continue
+    const r = request.returned
+    const a = r?.status === 'done' ? (r.attachments ?? []).find(x => x.type === RUN) : null
+    out.push({ offset: Number(rec.offset), action: form.action, howto: form.args?.[0] ?? null, failed: r?.status !== 'done', run: a ? opened(exec.runtime.types, [a])[0].value : null })
   }
-  return out
-}
-
-// One request's form, by its offset: null where it is not done here.
-// log: none (one read)
-export async function formOf (exec, offset) {
-  const done = doneOf(exec)
-  const name = nameOf(Number(offset))
-  if (!(await done.has(name))) return null
-  // catch: a record that does not read: none
-  try { return (await done.read(name)).value?.value ?? null } catch { return null }
+  return out.sort((a, b) => a.offset - b.offset)
 }

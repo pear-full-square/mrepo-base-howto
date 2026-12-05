@@ -1,6 +1,6 @@
 # step
 
-A how-to a step at a time: the next step run, each answer whole; the first throws the scene away and prepares it.
+A how-to a step at a time: the next step, each line and its answer; the first deploys the scene fresh.
 
 ## Signature
 
@@ -12,11 +12,11 @@ A how-to a step at a time: the next step run, each answer whole; the first throw
 
 ## Returns
 
-`{ howto, step, of, title, ok, lines, next, cleared?, scene?, answer }`:
-the step run (1 the first) and how many there are, its lines with their
-answers whole and their checks, the step after it (`null`: the last,
-or it did not pass); with the first, what was thrown away and the
-scene's lines; `answer`, each line and its answer, or what did not pass.
+In words: `<key>: step <n> of <of>, <title>: passed.`, then each line
+(`$ <line>`) and its answer below it, cut to its start; not passed, the
+line that did not pass, what was expected and what it answered; the
+scene not prepared, said. Attached, its result, `howto-run`: `{ howto,
+kind: 'step', step, of, ok, blocks }`, the scene's block with the first.
 
 ## Errors
 
@@ -28,7 +28,8 @@ scene's lines; `answer`, each line and its answer, or what did not pass.
 
 ## Design
 
-- **Where it is, from the request log**: the runner's own records,
+- **Where it is, from the request log**: the runner's own records (their
+  results, `howto-run`),
   newest first: after a reset or a run, or another how-to's first step
   (each throws the scene away), the first; else the one after its last.
   Nothing kept beside them.

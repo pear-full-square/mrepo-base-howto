@@ -1,31 +1,37 @@
+// The runner on an execution written for it: its runtime's way into its
+// inbox (submit, completedBy) answering from a model of the install (what
+// is deployed where, running or not), the sources a folder of its own,
+// the packages manifest and the request log read through exec.xpath
+// stood in (the real query's cases are mrepo-base-execute's).
 import test from 'brittle'
 import Bundle from 'bare-bundle'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'bare-fs'
 import { join } from 'bare-path'
 import { tmpdir } from 'bare-os'
-import { parse, keyOf, partsOf, answerOf, checksOf, run, step, report, reset, nextOf, seriesOf } from '../index.js'
+import { words } from 'mrepo-base-request'
+import { parse, keyOf, partsOf, answerOf, checksOf, run, step, report, reset, nextOf, seriesOf, recordsOf, RUN, WAIT } from '../index.js'
 
 const SCRIPT = `# needs: docker
-# scene: something to read
-. crud/create swarms/swarm-1 '{"size":3}'
+# scene: something deployed
+. boot/deploy host haiccing/base-package-runtime
 # step: read back
 # what the page says, not the run
-. crud/read "swarms/*"
-# expect: "size":3
+host info/get
+# expect: The mrepo runtime
 # step: through the host
-host crud/read .
+host/peer-1 crud/read .
 # expect: error: not now
 `
 
 test('the script read: its needs, its scene, its steps, each line its position, its command and what it answers', (t) => {
   const s = parse(SCRIPT)
   t.alike(s.needs, ['docker'], 'what it needs')
-  t.is(s.scene.title, 'something to read', 'its scene')
-  t.alike(s.scene.lines.map(l => [l.n, l.at, l.words]), [[3, '.', ['crud/create', 'swarms/swarm-1', '{"size":3}']]], 'the scene\'s line, its words as the shell splits them')
+  t.is(s.scene.title, 'something deployed', 'its scene')
+  t.alike(s.scene.lines.map(l => [l.n, l.at, l.words]), [[3, '.', ['boot/deploy', 'host', 'haiccing/base-package-runtime']]], 'the scene\'s line, its words as the shell splits them')
   t.alike(s.steps.map(x => x.title), ['read back', 'through the host'], 'its steps, in order')
-  t.alike(s.steps[0].lines[0].expects, ['"size":3'], 'an expect under its line; another comment the page\'s')
-  t.alike(partsOf(s.steps[0].lines[0]), ['crud/read', 'swarms/*'], 'at `.`: the command alone')
-  t.alike(partsOf(s.steps[1].lines[0]), ['haicc', 'host', 'crud/read', '.'], 'elsewhere: a hop to its position')
+  t.alike(s.steps[0].lines[0].expects, ['The mrepo runtime'], 'an expect under its line; another comment the page\'s')
+  t.alike(partsOf(s.scene.lines[0], 'howtos-scene'), ['haicc', 'howtos-scene', 'boot/deploy', 'host', 'haiccing/base-package-runtime'], 'at `.`: a hop into the scene')
+  t.alike(partsOf(s.steps[1].lines[0], 'howtos-scene'), ['haicc', 'howtos-scene/host/peer-1', 'crud/read', '.'], 'elsewhere: a hop to its position below the scene')
 })
 
 test('the script read: what it cannot hold, said with its line', (t) => {
@@ -42,194 +48,219 @@ test('the script read: what it cannot hold, said with its line', (t) => {
 })
 
 test('a how-to\'s key: <org>/<package>/<name>', (t) => {
-  t.alike(keyOf('haiccing/base-package-crud/query'), { key: 'haiccing/base-package-crud/query', pkg: 'haiccing/base-package-crud', name: 'query', file: '/howto/query/steps.haicc' })
-  t.exception(() => keyOf('base-package-crud/query'), /not a how-to/)
+  t.alike(keyOf('haiccing/base-package-crud/notes'), { key: 'haiccing/base-package-crud/notes', pkg: 'haiccing/base-package-crud', name: 'notes', file: '/howto/notes/steps.haicc' })
+  t.exception(() => keyOf('base-package-crud/notes'), /not a how-to/)
   t.exception(() => keyOf(undefined), /not a how-to: none/)
 })
 
-test('a line\'s answer and its checks: every fragment in it; a failure passes only when expected', (t) => {
-  const line = { expects: ['"a":1'] }
-  t.is(answerOf({ output: { a: 1 } }), '{"a":1}', 'its output, one line of JSON')
-  t.is(answerOf({ error: 'nope' }), 'error: nope', 'its error')
-  t.alike(checksOf(line, '{"a":1}'), { ok: true, checks: [{ expect: '"a":1', ok: true }] }, 'found')
-  t.is(checksOf(line, '{"a":2}').ok, false, 'not found')
+test('a line\'s answer, what the terminal prints, and its checks: every fragment in it; a failure passes only when expected', (t) => {
+  const line = { expects: ['Its service is started.'] }
+  const done = { returned: { status: 'done', message: 'Deployed rt.\nIts service is started.', attachments: [{ name: 'p', type: 'haiccing/x/y', at: 'main/p' }] } }
+  t.is(answerOf(done), 'Deployed rt.\nIts service is started.\nAttached: p (haiccing/x/y), at main/p', 'its message, then each attachment\'s line, as the terminal prints them')
+  t.is(answerOf({ returned: { status: 'failed', message: 'no protocol: nope (crud)' } }), 'error: no protocol: nope (crud)', 'failed: its error')
+  t.alike(checksOf(line, answerOf(done)), { ok: true, checks: [{ expect: 'Its service is started.', ok: true }] }, 'found')
+  t.is(checksOf(line, 'Its service is booted.').ok, false, 'not found')
   t.is(checksOf({ expects: [] }, 'error: nope', true).ok, false, 'a failure nothing expects')
   t.is(checksOf({ expects: [] }, 'error: nope', true).failed, 'error: nope', 'said')
   t.is(checksOf({ expects: ['error: no'] }, 'error: nope', true).ok, true, 'a failure expected')
   t.is(checksOf({ expects: ['nope'] }, 'error: nope', true).ok, false, 'a fragment of it, not said to be the error: still failed')
 })
 
-// An mrepo as the runner sees it: its folder with the package's bundle,
-// its request log (request/done, flat here: no structure declared, a
-// record a file by its offset's name), its inbox the runtime's submit and
-// answer, each command answered by what the scene holds.
-function mrepo (script, scene) {
-  const dir = mkdtempSync(join(tmpdir(), 'howto-'))
-  mkdirSync(join(dir, 'packages', 'haiccing'), { recursive: true })
+// The install as the runner's mrepo sees it: what is deployed, by its
+// position from the runner (local/howtos), running or not; each command
+// sent into the runner's inbox answered from it, its request kept in the
+// request log; the sources a folder with the how-to's package.
+function install (script, { answer = () => null } = {}) {
+  const work = mkdtempSync(join(tmpdir(), 'howto-'))
+  const sources = join(work, 'sources')
+  mkdirSync(join(sources, 'haiccing'), { recursive: true })
   const b = new Bundle()
   b.write('/howto/demo/steps.haicc', script)
   b.write('/howto/other/README.md', '# other\n')
-  writeFileSync(join(dir, 'packages', 'haiccing', 'base-package-demo.bundle'), b.toBuffer())
-  const done = new Map()
+  writeFileSync(join(sources, 'haiccing', 'base-package-demo.bundle'), b.toBuffer())
+  writeFileSync(join(sources, 'haiccing', 'manifest.json'), JSON.stringify({ packages: { 'haiccing/base-package-demo': { file: 'haiccing/base-package-demo.bundle' } } }))
+  const deployed = new Map([['.', { uri: 'local/howtos', running: true }]])
+  const done = []
   const sent = []
   let clock = 1764000000000
-  const name = o => String(o).padStart(13, '0')
-  const keep = (offset, form) => done.set(`/request/done/${name(offset)}.json`, Buffer.from(JSON.stringify({ offset, value: { offset, value: form } })))
   const answered = new Map()
-  const submit = async core => {
+  const reply = (status, message, more = {}) => ({ returned: { status, message, attachments: [] }, ...more })
+  // a command at the runner: its position (a hop's) and its words
+  const answerFor = w => {
+    if (w[0] === 'haicc') {
+      const [, at, ...rest] = w
+      // reached: every mrepo on the way to it running (a hop through one that is not would wait)
+      const way = at.split('/').map((_, i, a) => a.slice(0, i + 1).join('/')).filter(p => deployed.has(p))
+      if (!deployed.has(at) || !way.every(p => deployed.get(p).running)) return reply('failed', `not reachable: ${at}`)
+      if (rest[0] === 'boot/deploy') { deployed.set(`${at}/${rest[1]}`, { uri: `local/${rest[1]}`, running: true }); return reply('done', `Deployed ${rest[1]} as local/${rest[1]}.`) }
+      if (rest[0] === 'boot/teardown') { deployed.delete(`${at}/${rest[1]}`); return reply('done', `Torn down ${rest[1]}.`) }
+      return answer(at, rest) ?? reply('done', `${rest.join(' ')} at ${at}.`)
+    }
+    if (w[0] === 'boot/deploy') { deployed.set(w[1], { uri: `local/${w[1]}`, running: true }); return reply('done', `Deployed ${w[1]} as local/${w[1]}, from ${w[2]}.`) }
+    if (w[0] === 'boot/teardown') { deployed.delete(w[1]); return reply('done', `Torn down ${w[1]}.`) }
+    if (w[0] === 'haicc/mrepos') return reply('done', [`${deployed.size + 2} mrepos in the install's registry.`, 'local/boot, not reached from here, from haiccing/base-component-boot, running.', ...[...deployed].filter(([p]) => p !== '.').map(([p, m]) => `${m.uri} at ${p}, from haiccing/x, ${m.running ? 'running' : 'not running'}.`)].join('\n'))
+    if (w[0] === 'haicc/script') return reply('done', `Ran its script at ${w[1]}.`)
+    return reply('failed', `no such command here: ${w.join(' ')}`)
+  }
+  const keep = (offset, request) => done.push({ offset, value: request })
+  const submit = async request => {
     const offset = clock++
-    const parts = core.value
-    sent.push(parts.join(' '))
-    const form = { command: parts, ...scene(parts), log: [{ level: 'info', event: 'request.metrics', ms: 5 }] }
-    keep(offset, form)
-    answered.set(offset, form)
+    sent.push(request.command)
+    const back = { ...request, ...answerFor(words(request.command)) }
+    keep(offset, back)
+    answered.set(offset, back)
     return offset
   }
   const logged = []
   const exec = {
-    id: 1,
-    runtime: { dir, uri: 'local/howtos', submit, answer: async o => answered.get(o) ?? null },
+    runtime: { dir: work, uri: 'local/howtos', submit, completedBy: async o => answered.get(o) ?? null, types: null },
     wait: job => job(),
-    log: (level, event, data) => logged.push([level, event, data]),
-    select: async p => (p === '/request/done/*' ? [...done.keys()].map(k => [k, { type: 'blob' }]) : []),
-    read: async p => { if (!done.has(p)) throw new Error(`not a file: ${p}`); return done.get(p) },
-    find: async p => done.get(p) ?? null
+    log: (level, event, line) => logged.push([level, event, line]),
+    xpath: async uri => {
+      const records = uri === 'packages/manifest/*' ? [{ offset: 1, value: { packages: [{ name: 'haiccing/base-package-howto' }], sources: [`folder:${sources}`, 'github:haiccing'] } }] : uri === 'request/done/*' ? [...done].reverse() : []
+      const refs = records.map(r => ({ at: `${uri}[${r.offset}]`, content: async () => r }))
+      return { metadata: () => ({ logical: { mode: 'logical' } }), take: async n => refs.slice(0, n), all: async () => refs }
+    }
   }
-  // a request of the runner's own, recorded as the runtime records it
+  // a request of the runner's own, recorded as the runtime records it (a
+  // job waited for: its answer the request's)
   const ask = async (action, args, fn) => {
-    const output = await fn(exec, { args })
-    keep(clock++, { protocol: 'howto', action, args, output })
-    return output
+    const out = await fn(exec, { args })
+    const said = typeof out === 'string' ? { message: out, attachments: [] } : out
+    keep(clock++, { command: `howto/${action}`, form: { protocol: 'howto', action, uri: ['main', '.'], args }, parent: null, returned: { status: 'done', ...said } })
+    return said
   }
-  return { dir, exec, sent, logged, ask, close: () => rmSync(dir, { recursive: true, force: true }) }
+  return { exec, sent, logged, deployed, ask, close: () => rmSync(work, { recursive: true, force: true }) }
 }
-const DEMO = `# scene: made
-. crud/create swarms
+const DEMO = `# scene: a host
+. boot/deploy host haiccing/base-package-runtime
 # step: read
-. crud/read swarms
-# expect: "children":[]
-# step: the host
-host crud/read .
-# expect: "host"
+host info/get
+# expect: info/get at howtos-scene/host
+# step: deeper
+host boot/deploy peer-1 haiccing/base-package-runtime
+# expect: Deployed peer-1
 `
-const answers = parts => {
-  const c = parts.join(' ')
-  if (c === 'crud/read .') return { output: [{ children: ['swarms'] }] }
-  if (c === 'crud/read * --flags layer=links') return { output: [{ value: { at: 'host', how: 'deployed' } }] }
-  if (c === 'haicc host crud/read * --flags layer=links') return { output: [{ value: { at: 'node-1', how: 'deployed' } }, { value: { at: 'swarms/swarm-1/node-2', how: 'container' } }] }
-  if (c.endsWith('--flags layer=links')) return { error: 'no protocol: crud' }
-  if (c === 'crud/read swarms') return { output: [{ children: [] }] }
-  if (c === 'haicc host crud/read .') return { output: { at: 'host' } }
-  return { output: { ok: c } }
-}
+const KEY = 'haiccing/base-package-demo/demo'
+const resultOf = said => said.attachments.find(a => a.type === RUN)?.value
 
-test('run: the scene thrown away, prepared, every step and its checks; each line a request, its offset in the answer', async (t) => {
-  const m = mrepo(DEMO, answers)
+test('run: the scene deployed fresh below the runner, its lines and every step a hop into it; passed, its result attached', async (t) => {
+  const m = install(DEMO)
   try {
-    const r = await m.ask('run', ['haiccing/base-package-demo/demo'], run)
-    t.is(r.passed, true, 'passed')
-    t.alike([r.steps, r.ran, r.needs], [2, 2, []], 'two steps, both run')
-    t.alike(r.cleared, { torn: ['host/node-1', 'host/swarms/swarm-1/node-2', 'host'], removed: ['swarms'] }, 'thrown away first: what it deployed torn down from the inside out, then main emptied')
-    t.alike(m.sent.slice(0, 8), ['crud/read * --flags layer=links', 'haicc host crud/read * --flags layer=links', 'haicc host/node-1 crud/read * --flags layer=links', 'haicc host boot/teardown node-1', 'haicc host boot/teardown swarms/swarm-1/node-2', 'boot/teardown host', 'crud/read .', 'crud/delete swarms recurse'], 'by the links: a child\'s own first, a container\'s node not looked into, then main')
-    t.alike(m.sent.slice(-3), ['crud/create swarms', 'crud/read swarms', 'haicc host crud/read .'], 'then the scene, then the steps, a hop where a line stands elsewhere')
-    t.is(r.scene.title, 'made', 'the scene')
-    t.alike(r.done.map(s => [s.title, s.ok]), [['read', true], ['the host', true]], 'each step')
-    t.ok(r.done[0].lines[0].offset > 0, 'each line its request\'s offset, its identity')
-    t.alike(r.answer, ['haiccing/base-package-demo/demo: passed, 2 steps.'], 'in natural language')
-    t.ok(m.logged.some(([l, e]) => l === 'verbose' && e === 'script'), 'logged')
+    const said = await m.ask('run', [KEY], run)
+    t.is(said.message, `${KEY}: passed, 2 steps.`, 'in words')
+    t.alike(m.sent, ['haicc/mrepos', 'boot/deploy howtos-scene haiccing/base-package-howto', 'haicc howtos-scene boot/deploy host haiccing/base-package-runtime', 'haicc howtos-scene/host info/get', 'haicc howtos-scene/host boot/deploy peer-1 haiccing/base-package-runtime'], 'no scene yet: nothing torn down; the scene deployed, <runner>-scene, then its lines and the steps, each a hop into it')
+    const r = resultOf(said)
+    t.alike([r.howto, r.kind, r.step, r.of, r.ok], [KEY, 'run', 0, 2, true], 'its result: howto-run')
+    t.alike(r.blocks.map(b => [b.title, b.scene, b.ok, b.lines.length]), [['a host', true, true, 1], ['read', false, true, 1], ['deeper', false, true, 1]], 'its blocks, the scene\'s first')
+    const l = r.blocks[1].lines[0]
+    t.alike([l.n, l.line, l.offsets.length, l.ok, l.checks], [4, 'host info/get', 1, true, [{ expect: 'info/get at howtos-scene/host', ok: true }]], 'a line: its number, as written, its request, its checks')
+    t.ok(l.ms >= 0 && l.answer === 'info/get at howtos-scene/host.', 'its answer whole, its time the runner\'s')
+    m.sent.length = 0
+    await m.ask('run', [KEY], run)
+    t.alike(m.sent.slice(0, 5), ['haicc/mrepos', 'haicc howtos-scene/host boot/teardown peer-1', 'haicc howtos-scene boot/teardown host', 'boot/teardown howtos-scene', 'boot/deploy howtos-scene haiccing/base-package-howto'], 'again: what the scene reaches torn down deepest first, each at its parent, then the scene, then it deployed fresh')
+    t.ok(m.logged.some(([level, event]) => level === 'verbose' && event === 'script'), 'logged')
   } finally { m.close() }
 })
 
-test('run: a line that does not pass ends it, what was expected and what it answered said', async (t) => {
-  const m = mrepo(DEMO, parts => (parts.join(' ') === 'crud/read swarms' ? { output: [{ children: ['x'] }] } : answers(parts)))
+test('run: a line that does not pass ends it, what was expected and what it answered said; no package, no how-to, said', async (t) => {
+  const m = install(DEMO, { answer: (at, w) => (w[0] === 'info/get' ? { returned: { status: 'done', message: 'Something else.', attachments: [] } } : null) })
   try {
-    const r = await m.ask('run', ['haiccing/base-package-demo/demo'], run)
-    t.is(r.passed, false, 'not passed')
-    t.is(r.ran, 1, 'nothing after it')
-    t.alike(r.answer, ['haiccing/base-package-demo/demo: not passed, at step 1: read.', 'Line 4: . crud/read swarms', '  expected: "children":[]', '  answered: [{"children":["x"]}]'], 'said')
+    const said = await m.ask('run', [KEY], run)
+    t.alike(said.message.split('\n'), [`${KEY}: not passed, at step 1: read.`, 'Line 4: host info/get', '  expected: info/get at howtos-scene/host', '  answered: Something else.'], 'said')
+    t.alike([resultOf(said).ok, resultOf(said).blocks.length], [false, 2], 'nothing after it')
     await t.exception(run(m.exec, { args: ['haiccing/base-package-demo/other'] }), /no how-to: haiccing\/base-package-demo\/other \(haiccing\/base-package-demo has demo\)/, 'no script: said, with those there are')
-    await t.exception(run(m.exec, { args: ['haiccing/base-package-none/demo'] }), /no package: haiccing\/base-package-none \(not among this mrepo's packages, in the store or in a folder of its sources\)/, 'no package anywhere it looks')
+    await t.exception(run(m.exec, { args: ['haiccing/base-package-none/demo'] }), /no package: haiccing\/base-package-none \(not in the install's sources\)/, 'no package in the sources')
   } finally { m.close() }
 })
 
-test('a how-to\'s package found where the packages manifest says: the store, then a folder of its sources', async (t) => {
-  const m = mrepo(DEMO, answers)
-  const store = mkdtempSync(join(tmpdir(), 'howto-store-'))
-  const folder = mkdtempSync(join(tmpdir(), 'howto-sources-'))
+test('run: a continuation a line answers with sent on as haicc/script, its answer after the line\'s; each line waited for up to 900 s', async (t) => {
+  const m = install('# step: go\n. haicc/file x\n# expect: Ran its script at host\n', { answer: (at, w) => (w[0] === 'haicc/file' ? { returned: { status: 'done', message: 'A script.', attachments: [] }, processing: { continuation: { at: 'host', script: 'crud/read .' } } } : null) })
   try {
-    const bundle = (name, text) => { const b = new Bundle(); b.write(`/howto/${name}/steps.haicc`, text); return b.toBuffer() }
-    mkdirSync(join(store, 'haiccing'), { recursive: true })
-    mkdirSync(join(folder, 'haiccing'), { recursive: true })
-    writeFileSync(join(store, 'haiccing', 'base-package-stored.bundle'), bundle('one', DEMO))
-    writeFileSync(join(folder, 'haiccing', 'base-package-sourced.bundle'), bundle('two', DEMO))
-    const manifest = Buffer.from(JSON.stringify({ packages: {}, store, sources: [`folder:${folder}`, 'github:haiccing'] }))
-    const find = m.exec.find
-    m.exec.find = async p => (p === '/packages/manifest.json' ? manifest : find(p))
-    t.is((await m.ask('run', ['haiccing/base-package-stored/one'], run)).passed, true, 'in the store')
-    t.is((await m.ask('run', ['haiccing/base-package-sourced/two'], run)).passed, true, 'in a folder of its sources, read there')
-  } finally { m.close(); rmSync(store, { recursive: true, force: true }); rmSync(folder, { recursive: true, force: true }) }
+    const said = await m.ask('run', [KEY.replace('demo', 'demo')], run)
+    const l = resultOf(said).blocks[0].lines[0]
+    t.alike([l.answer, l.offsets.length, l.ok], ['A script.\nRan its script at host.', 2, true], 'the line\'s answer, then its continuation\'s')
+    t.is(m.sent.at(-1), 'haicc/script host "crud/read ."', 'sent on at the runner, where it was answered for')
+    t.is(WAIT, 900, 'a nested run\'s line holds a whole run')
+  } finally { m.close() }
 })
 
-test('step: one at a time, where it is read from the request log; the first prepares the scene; the end said', async (t) => {
-  const m = mrepo(DEMO, answers)
+test('step: one at a time, where it is read from the request log; the first deploys the scene fresh; the end said', async (t) => {
+  const m = install(DEMO)
   try {
-    const one = await m.ask('step', ['haiccing/base-package-demo/demo'], step)
-    t.alike([one.step, one.of, one.ok, one.next], [1, 2, true, 2], 'the first')
-    t.ok(one.cleared && one.scene?.ok, 'with it, the scene thrown away and prepared')
-    t.is(one.answer[0], 'haiccing/base-package-demo/demo: step 1 of 2, read: passed.', 'in natural language')
-    const two = await m.ask('step', ['haiccing/base-package-demo/demo'], step)
-    t.alike([two.step, two.next, 'cleared' in two], [2, null, false], 'the next, the scene as it is')
-    await t.exception(step(m.exec, { args: ['haiccing/base-package-demo/demo'] }), /all 2 steps done/, 'past the last: said')
-    await m.ask('reset', ['haiccing/base-package-demo/demo'], reset)
-    t.is((await m.ask('step', ['haiccing/base-package-demo/demo'], step)).step, 1, 'after a reset, the first again')
+    const one = await m.ask('step', [KEY], step)
+    t.alike([resultOf(one).step, resultOf(one).of, resultOf(one).ok, resultOf(one).blocks.map(b => b.scene)], [1, 2, true, [true, false]], 'the first, the scene with it')
+    t.is(one.message.split('\n')[0], `${KEY}: step 1 of 2, read: passed.`, 'in words, each line and its answer below')
+    m.sent.length = 0
+    const two = await m.ask('step', [KEY], step)
+    t.alike([resultOf(two).step, resultOf(two).blocks.length, m.sent.includes('haicc/mrepos')], [2, 1, false], 'the next, the scene as it is')
+    await t.exception(step(m.exec, { args: [KEY] }), /all 2 steps done/, 'past the last: said')
+    await m.ask('reset', [KEY], reset)
+    t.is(resultOf(await m.ask('step', [KEY], step)).step, 1, 'after a reset, the first again')
   } finally { m.close() }
 })
 
 test('where stepping is: after a run, a reset, or another how-to\'s first step, the first; after a failed step, said', (t) => {
   const k = 'a/b/c'
+  const st = (howto, s, ok = true) => ({ action: 'step', run: { howto, step: s, ok } })
   t.is(nextOf([], k), 1, 'nothing yet')
-  t.is(nextOf([{ action: 'step', howto: k, output: { step: 1, ok: true } }], k), 2, 'after its first')
-  t.is(nextOf([{ action: 'step', howto: k, output: { step: 1, ok: true } }, { action: 'run', howto: 'x/y/z', output: {} }], k), 1, 'a run since')
-  t.is(nextOf([{ action: 'step', howto: k, output: { step: 2, ok: true } }, { action: 'step', howto: 'x/y/z', output: { step: 1, ok: true } }], k), 1, 'another\'s first step since')
-  t.is(nextOf([{ action: 'step', howto: k, output: { step: 2, ok: true } }, { action: 'step', howto: 'x/y/z', output: { step: 3, ok: true } }], k), 3, 'another\'s later step: not the scene thrown away')
-  t.exception(() => nextOf([{ action: 'step', howto: k, output: { step: 2, ok: false } }], k), /step 2 failed/, 'failed')
-  t.is(nextOf([{ action: 'step', howto: k, output: { step: 2, ok: false } }, { action: 'reset', output: {} }], k), 1, 'a reset since')
+  t.is(nextOf([st(k, 1)], k), 2, 'after its first')
+  t.is(nextOf([st(k, 1), { action: 'run', run: { howto: 'x/y/z', step: 0, ok: true } }], k), 1, 'a run since')
+  t.is(nextOf([st(k, 2), st('x/y/z', 1)], k), 1, 'another\'s first step since')
+  t.is(nextOf([st(k, 2), st('x/y/z', 3)], k), 3, 'another\'s later step: not the scene thrown away')
+  t.exception(() => nextOf([st(k, 2, false)], k), /step 2 failed/, 'failed')
+  t.is(nextOf([st(k, 2, false), { action: 'reset', run: null }], k), 1, 'a reset since')
+  t.is(nextOf([st(k, 1), { action: 'run', failed: true, run: null }], k), 2, 'a run that failed: none')
 })
 
-test('report: the last run, from the request log: each line\'s answer whole and its time; as Markdown; stepped', async (t) => {
-  const m = mrepo(DEMO, answers)
+test('report: the last run, from the request log, each line\'s answer and its time; as Markdown; stepped; its records attached', async (t) => {
+  const m = install(DEMO)
   try {
-    await t.exception(report(m.exec, { args: ['haiccing/base-package-demo/demo'] }), /no run of haiccing\/base-package-demo\/demo here yet/, 'none yet')
-    await m.ask('run', ['haiccing/base-package-demo/demo'], run)
-    const r = await report(m.exec, { args: ['haiccing/base-package-demo/demo'] })
-    t.alike([r.kind, r.passed, r.steps, r.ran], ['run', true, 2, 2], 'its run')
-    t.alike(r.done[1].lines[0], { line: 'host crud/read .', n: 7, offset: r.done[1].lines[0].offset, answer: '{"at":"host"}', ok: true, checks: [{ expect: '"host"', ok: true }], ms: 5, changed: [] }, 'a line: its answer from its own record, its time')
-    const md = await report(m.exec, { args: ['haiccing/base-package-demo/demo', 'md'] })
-    t.ok(md.markdown.startsWith('# haiccing/base-package-demo/demo\n\nPassed: 2 of 2 steps, run,'), 'as a page')
-    t.ok(md.markdown.includes('## Step 2: the host') && md.markdown.includes('- ok: "host"'), 'a section a step, its checks')
-    await t.exception(report(m.exec, { args: ['haiccing/base-package-demo/demo', 'pdf'] }), /no format: pdf/, 'a format there is not')
-    await m.ask('step', ['haiccing/base-package-demo/demo'], step)
-    const s = await report(m.exec, { args: ['haiccing/base-package-demo/demo'] })
-    t.alike([s.kind, s.ran, s.passed], ['stepped', 1, false], 'stepped since: what was done, not yet passed')
+    await t.exception(report(m.exec, { args: [KEY] }), /no run of haiccing\/base-package-demo\/demo here yet/, 'none yet')
+    await m.ask('run', [KEY], run)
+    const r = await report(m.exec, { args: [KEY] })
+    t.ok(r.message.startsWith(`${KEY}: passed, 2 of 2 steps, run, request `), 'its run, in words')
+    t.alike(r.message.split('\n').slice(1).map(l => l.replace(/, \d+ ms\.$/, '')), ['the scene, a host: ok', 'step 1, read: ok', 'step 2, deeper: ok'], 'a line a block, its time')
+    t.alike(r.attachments.map(a => [a.type, a.value.kind]), [[RUN, 'run']], 'its record attached, as it was kept')
+    const md = await report(m.exec, { args: [KEY, 'md'] })
+    t.ok(md.startsWith(`# ${KEY}\n\nPassed: 2 of 2 steps, run,`), 'as a page')
+    t.ok(md.includes('## Scene: a host') && md.includes('## Step 2: deeper') && md.includes('- ok: Deployed peer-1'), 'a section a block, its checks')
+    await t.exception(report(m.exec, { args: [KEY, 'pdf'] }), /no format: pdf/, 'a format there is not')
+    await m.ask('step', [KEY], step)
+    const s = await report(m.exec, { args: [KEY] })
+    t.ok(s.message.startsWith(`${KEY}: not passed, 1 of 2 steps, stepped`), 'stepped since: what was done, not yet passed')
   } finally { m.close() }
 })
 
 test('the series a report reads: the last run, or the steps since the last first step', (t) => {
   const k = 'a/b/c'
-  const recs = [{ action: 'run', howto: k, output: { passed: true } }, { action: 'step', howto: k, output: { step: 1 } }, { action: 'step', howto: k, output: { step: 2 } }]
-  t.alike(seriesOf(recs, k).kind, 'stepped')
-  t.is(seriesOf(recs, k).records.length, 2)
-  t.is(seriesOf(recs.slice(0, 1), k).kind, 'run')
+  const recs = [{ offset: 1, action: 'run', run: { howto: k, step: 0 } }, { offset: 2, action: 'step', run: { howto: k, step: 1 } }, { offset: 3, action: 'step', run: { howto: k, step: 2 } }]
+  t.alike([seriesOf(recs, k).kind, seriesOf(recs, k).at, seriesOf(recs, k).runs.length], ['stepped', 2, 2])
+  t.alike([seriesOf(recs.slice(0, 1), k).kind, seriesOf(recs.slice(0, 1), k).at], ['run', 1])
   t.is(seriesOf(recs, 'x/y/z'), null)
 })
 
-test('reset: the scene thrown away; a key that is none refused', async (t) => {
-  const m = mrepo(DEMO, answers)
+test('reset: the scene thrown away, deepest first; a scene whose runtime died torn down all the same, what is below a dead mrepo left; no scene, said', async (t) => {
+  const m = install(DEMO)
   try {
-    const r = await m.ask('reset', [], reset)
-    t.alike(r.cleared, { torn: ['host/node-1', 'host/swarms/swarm-1/node-2', 'host'], removed: ['swarms'] })
-    t.is(r.howto, null)
-    t.ok(r.answer[0].startsWith('The scene thrown away'))
+    t.is((await m.ask('reset', [], reset)).message, 'No scene here: nothing to throw away; stepping starts again.', 'none yet')
+    await m.ask('run', [KEY], run)
+    t.is((await m.ask('reset', [KEY], reset)).message, 'The scene thrown away: howtos-scene/host/peer-1, howtos-scene/host, howtos-scene torn down; stepping starts again.', 'deepest first')
+    t.alike([...m.deployed.keys()], ['.'], 'nothing of it left')
+    await m.ask('run', [KEY], run)
+    m.deployed.get('howtos-scene').running = false
+    m.sent.length = 0
+    await m.ask('reset', [], reset)
+    t.alike(m.sent, ['haicc/mrepos', 'boot/teardown howtos-scene'], 'its runtime dead: what is below it not reachable, left; the scene torn down at the runner')
     await t.exception(reset(m.exec, { args: ['nope'] }), /not a how-to: nope/)
   } finally { m.close() }
+})
+
+test('the runner\'s records: its own requests, one sent on by a hop among them; a job\'s own request, its parent this mrepo, left out', async (t) => {
+  const result = { howto: 'a/b/c', kind: 'step', step: 1, of: 2, ok: true, blocks: [] }
+  const rec = (offset, parent, more = {}) => ({ offset, value: { form: { protocol: 'howto', action: 'step', args: ['a/b/c'] }, parent, returned: { status: 'done', message: 'm', attachments: [{ name: 'a/b/c', type: RUN, value: result }] }, ...more } })
+  const done = [rec(3, null), rec(2, { mrepo: 'local/howtos', number: 7 }), rec(1, { mrepo: 'local/boot', number: 4 }), { offset: 4, value: { form: { protocol: 'crud', action: 'read', args: [] }, parent: null, returned: { status: 'done', message: 'x', attachments: [] } } }]
+  const exec = { runtime: { uri: 'local/howtos', types: null }, xpath: async () => ({ all: async () => done.map(r => ({ content: async () => r })) }) }
+  const records = await recordsOf(exec)
+  t.alike(records.map(r => [r.offset, r.action, r.run?.step]), [[1, 'step', 1], [3, 'step', 1]], 'its own, oldest first: one sent on by a hop (its parent the boot) kept, the job\'s own (its parent this mrepo) and another protocol\'s left out')
 })

@@ -1,7 +1,7 @@
 // script: a how-to's steps, its steps.haicc, read into what it needs, its
 // scene and its steps, each line as typed after haicc with what it
 // answers; a line's answer, and its checks (README.md beside it).
-import { words } from 'mrepo-base-request'
+import { words, printed } from 'mrepo-base-request'
 
 // The script's name, beside the how-to's page.
 export const FILE = 'steps.haicc'
@@ -80,14 +80,16 @@ export function parse (text) {
   return { needs, scene, steps }
 }
 
-// What a line is sent as, from where the runner stands (`.`): the
-// command alone at `.`, else a hop to its position, as `haicc <position>
-// ...` typed at the terminal is.
-export const partsOf = line => (line.at === '.' ? line.words : ['haicc', line.at, ...line.words])
+// What a line is sent as from the runner's mrepo: a hop into the scene,
+// the child it deployed below itself (scene, its position there): `.`
+// the scene itself, `haicc <scene> ...`; any other position below it,
+// `haicc <scene>/<position> ...`, as typed at the terminal.
+export const partsOf = (line, scene) => ['haicc', line.at === '.' ? scene : `${scene}/${line.at}`, ...line.words]
 
-// A completed form's answer, the text its checks read: its output as
-// `haicc --output` prints it (one line of JSON), or `error: <message>`.
-export const answerOf = form => ('error' in form ? `error: ${form.error}` : JSON.stringify(form.output ?? null))
+// A request's answer, the text its checks read: what the haicc command
+// prints of it (mrepo-base-request's printed: its message, each
+// attachment's line and its value), or `error: <message>` when it failed.
+export const answerOf = request => (request?.returned?.status === 'failed' ? `error: ${request.returned.message}` : printed(request?.returned ?? {}).join('\n'))
 
 // A line's checks on its answer: each fragment in it. A line whose request
 // failed fails, unless an expect says the failure is its answer
