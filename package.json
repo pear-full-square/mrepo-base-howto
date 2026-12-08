@@ -12,5 +12,7 @@
     "brittle": "4.5.0"
   },
   "status": "dormant",
-  "pending": []
+  "pending": [
+    "A how-to's script is to be checked where the package runs its tests: its form as the runner reads it, or its page saying why it has none."
+  ]
 }
